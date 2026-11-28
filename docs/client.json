@@ -3,7 +3,6 @@
   "client_name": "CodeScene Handy",
   "client_uri": "https://github.com/mrksbrg/codescene-handy",
   "redirect_uris": [
-    "codescene-handy://oauth",
     "https://mrksbrg.github.io/codescene-handy/callback.html"
   ],
   "grant_types": ["authorization_code", "refresh_token"],
