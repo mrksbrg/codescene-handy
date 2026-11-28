@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.codescene.handy.data.Account
 import com.codescene.handy.data.AuthManager
 import com.codescene.handy.data.CodeSceneRepository
 import com.codescene.handy.data.FixtureToolCaller
@@ -37,6 +38,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var report by mutableStateOf<Loadable<ProjectReport>?>(null)
         private set
+    var accounts by mutableStateOf<List<Account>>(emptyList())
+        private set
+    var switchingTo by mutableStateOf<Long?>(null)
+        private set
     var authMessage by mutableStateOf<String?>(null)
         private set
     var signingIn by mutableStateOf(false)
@@ -52,9 +57,39 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun loadProjects() {
         projects = Loadable.Loading
+        if (!isDemo) loadAccounts()
         viewModelScope.launch {
             projects = runCatching { Loadable.Ready(repo.projects()) }
                 .getOrElse { handleFailure(it) }
+        }
+    }
+
+    private fun loadAccounts() {
+        viewModelScope.launch {
+            runCatching { repo.accounts() }
+                .onSuccess { accounts = it }
+                .onFailure { Log.w("CsMcp", "list_accounts failed", it) }
+        }
+    }
+
+    /** Switches the CodeScene account the MCP reads, then reloads the projects of that account. */
+    fun switchAccount(account: Account) {
+        if (account.current || switchingTo != null) return
+        switchingTo = account.id
+        authMessage = null
+        viewModelScope.launch {
+            runCatching {
+                val result = repo.switchAccount(account.id)
+                if (!result.switched) error(result.message ?: "Couldn't switch to ${account.name}")
+                // The account is bound to the grant; refresh so the next calls carry it.
+                auth.accessToken(forceRefresh = true)
+            }.onSuccess {
+                loadProjects()
+            }.onFailure {
+                Log.w("CsMcp", "switch_account failed", it)
+                authMessage = it.message ?: it.toString()
+            }
+            switchingTo = null
         }
     }
 
@@ -108,6 +143,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun switchMode(demo: Boolean) {
         isDemo = demo
+        accounts = emptyList()
         repo = makeRepo()
         report = null
         loadProjects()

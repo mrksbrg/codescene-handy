@@ -27,6 +27,12 @@ class CodeSceneRepository(private val caller: ToolCaller) {
     suspend fun projects(): List<Project> =
         CsJson.decodeFromString<ProjectsResponse>(caller.call("list_projects", mapOf("page_size" to 100))).projects
 
+    suspend fun accounts(): List<Account> =
+        CsJson.decodeFromString<AccountsResponse>(caller.call("list_accounts", emptyMap())).accounts
+
+    suspend fun switchAccount(id: Long): SwitchAccountResponse =
+        CsJson.decodeFromString(caller.call("switch_account", mapOf("account_id" to id)))
+
     suspend fun report(project: Project): ProjectReport = coroutineScope {
         val id = project.id
         val assess = async { caller.call("assess_project_code_health", mapOf("project_id" to id)) }

@@ -2,6 +2,8 @@ package com.codescene.handy.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.codescene.handy.data.Account
 import com.codescene.handy.data.Project
 import com.codescene.handy.ui.Loadable
 import com.codescene.handy.ui.theme.Cs
@@ -52,6 +55,9 @@ fun ProjectsScreen(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onRefresh: () -> Unit,
+    accounts: List<Account> = emptyList(),
+    switchingTo: Long? = null,
+    onSwitchAccount: (Account) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Cs.Bg)) {
         Column(
@@ -66,7 +72,8 @@ fun ProjectsScreen(
             Text("Your projects", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Cs.TextPrimary)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (isDemo) "Demo data recorded from the CodeScene MCP" else "Live from the CodeScene MCP",
+                if (isDemo) "Demo data recorded from the CodeScene MCP"
+                else "Live from the CodeScene MCP" + (accounts.firstOrNull { it.current }?.let { " · ${it.name}" } ?: ""),
                 color = Cs.TextPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.height(16.dp))
@@ -76,6 +83,24 @@ fun ProjectsScreen(
                 } else {
                     Pill("Refresh", Cs.Aqua, filled = true) { onRefresh() }
                     Pill("Sign out", Cs.TextPrimary) { onSignOut() }
+                }
+            }
+            if (!isDemo && accounts.size > 1) {
+                Spacer(Modifier.height(16.dp))
+                Eyebrow("Account", color = Cs.TextPrimary.copy(alpha = 0.7f))
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    accounts.forEach { a ->
+                        val label = when {
+                            switchingTo == a.id -> "${a.name}…"
+                            a.type == "individual" -> "${a.name} (personal)"
+                            else -> a.name
+                        }
+                        Pill(label, Cs.Aqua, filled = a.current) { onSwitchAccount(a) }
+                    }
                 }
             }
             authMessage?.let {

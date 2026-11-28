@@ -241,3 +241,20 @@ data class ProjectReport(
     val alerts: AlertsResponse,
     val prs: PrOutcomesResponse,
 )
+
+// ---- list_accounts / switch_account ----
+@Serializable
+data class AccountsResponse(val accounts: List<Account> = emptyList())
+
+@Serializable
+data class Account(
+    val id: Long,
+    val name: String,
+    val type: String? = null,
+    val role: String? = null,
+    val current: Boolean = false,
+    val slug: String? = null,
+)
+
+@Serializable
+data class SwitchAccountResponse(val switched: Boolean = false, val account: Account? = null, val message: String? = null)

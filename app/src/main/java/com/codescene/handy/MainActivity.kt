@@ -39,6 +39,9 @@ class MainActivity : ComponentActivity() {
                             onSignIn = { openBrowser(vm.beginSignIn()) },
                             onSignOut = vm::signOut,
                             onRefresh = vm::loadProjects,
+                            accounts = vm.accounts,
+                            switchingTo = vm.switchingTo,
+                            onSwitchAccount = vm::switchAccount,
                         )
                     } else {
                         BackHandler { vm.close() }
