@@ -30,22 +30,21 @@ Tools used: `list_projects`, `assess_project_code_health`, `get_code_health_tren
 
 ## Live data: OAuth
 
-Discovered from `https://codescene.io/.well-known/oauth-protected-resource/mcp`:
+Sign-in is OAuth 2.1 with PKCE against `https://codescene.io` (scope `remote-mcp.read`, resource
+`https://codescene.io/mcp`).
 
-| | |
-|---|---|
-| Authorization server | `https://codescene.io` |
-| Authorize / token | `/oauth2/auth`, `/oauth2/token` |
-| Scope | `remote-mcp.read` |
-| Client type | public client, PKCE S256, refresh tokens |
-| Registration | **Client ID Metadata Document**: the `client_id` is an HTTPS URL serving the client's metadata JSON (no dynamic registration) |
+**Current prototype:** the app signs in as CodeScene's built-in public client `cs-remote-mcp`, the documented
+client id for user-configured MCP clients. It accepts loopback redirects, so the app starts a one-shot HTTP
+listener on `http://127.0.0.1:<random port>/callback` (`LoopbackReceiver`), opens the login in a Custom Tab,
+exchanges the code, and keeps refreshed tokens in private SharedPreferences. The page served on the loopback sends
+the user back to the app via `codescene-handy://oauth`.
 
-The client metadata document lives in `docs/` and is served by GitHub Pages at
-`https://mrksbrg.github.io/codescene-handy/client.json` (that URL is the `client_id`). It registers two
-redirect URIs: `codescene-handy://oauth` and an HTTPS fallback, `docs/callback.html`, which forwards to the app.
-
-The app signs in with a Custom Tab, exchanges the code at the token endpoint and keeps refreshed tokens in
-private SharedPreferences. When signed in, `AppViewModel` uses `McpToolCaller` instead of `FixtureToolCaller`.
+**Before wider distribution:** use the app's own Client ID Metadata Document instead, so account admins can approve
+and revoke it separately. It is in `docs/` (served by GitHub Pages at
+`https://mrksbrg.github.io/codescene-handy/client.json`). CodeScene only accepts CIMD clients on an account's
+allowlist (ADR-0006 in the CodeScene repo); an admin adds it with
+`POST /api/account/config/mcp/clients` `{"clientId": "https://mrksbrg.github.io/codescene-handy/client.json"}`.
+CIMD redirect URIs must be https or loopback; `docs/callback.html` is the https one.
 
 ## Build
 

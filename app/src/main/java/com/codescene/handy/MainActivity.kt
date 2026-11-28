@@ -25,7 +25,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleOAuthRedirect(intent)
         setContent {
             CodeSceneTheme {
                 Box(Modifier.fillMaxSize().background(Cs.Bg).navigationBarsPadding()) {
@@ -37,7 +36,7 @@ class MainActivity : ComponentActivity() {
                             authMessage = vm.authMessage,
                             signingIn = vm.signingIn,
                             onOpen = vm::open,
-                            onSignIn = { https -> openBrowser(vm.beginSignIn(https)) },
+                            onSignIn = { openBrowser(vm.beginSignIn()) },
                             onSignOut = vm::signOut,
                             onRefresh = vm::loadProjects,
                         )
@@ -50,17 +49,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // codescene-handy://oauth only brings the app back to the front after sign-in;
+    // the code itself arrives through the loopback receiver.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleOAuthRedirect(intent)
-    }
-
-    private fun handleOAuthRedirect(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.scheme == "codescene-handy" && uri.host == "oauth") {
-            vm.completeSignIn(uri)
-            intent.data = null
-        }
+        setIntent(intent)
     }
 
     private fun openBrowser(uri: android.net.Uri) {

@@ -10,7 +10,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.io.Closeable
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -18,16 +21,22 @@ import java.security.SecureRandom
 
 /**
  * OAuth 2.1 (authorization code + PKCE, public client) against the CodeScene authorization server.
- * The client is identified by a Client ID Metadata Document hosted at [CLIENT_ID].
+ *
+ * Prototype choice: we sign in as CodeScene's built-in public client `cs-remote-mcp`, the documented client id for
+ * user-configured MCP clients without CIMD support. It accepts loopback redirects
+ * `http://127.0.0.1:<any port>/callback`, received here by [LoopbackReceiver].
+ * Before wider distribution, switch to the app's own CIMD client (docs/client.json) and have it allowlisted by
+ * account admins (ADR-0006 in the CodeScene repo).
  */
 object CsOAuth {
-    const val CLIENT_ID = "https://mrksbrg.github.io/codescene-handy/client.json"
+    const val CLIENT_ID = "cs-remote-mcp"
     const val AUTHORIZE = "https://codescene.io/oauth2/auth"
     const val TOKEN = "https://codescene.io/oauth2/token"
     const val SCOPE = "remote-mcp.read"
     const val RESOURCE = "https://codescene.io/mcp"
-    const val REDIRECT_APP = "codescene-handy://oauth"
-    const val REDIRECT_HTTPS = "https://mrksbrg.github.io/codescene-handy/callback.html"
+
+    /** Deep link the loopback page uses to bring the app back to the front. */
+    const val RETURN_INTENT = "intent://oauth#Intent;scheme=codescene-handy;package=com.codescene.handy;end"
 }
 
 @Serializable
@@ -38,27 +47,88 @@ private data class TokenResponse(
     val token_type: String? = null,
 )
 
+/**
+ * One-shot HTTP server on 127.0.0.1 that receives the OAuth redirect from the browser
+ * and answers with a small page that sends the user back to the app.
+ */
+class LoopbackReceiver : Closeable {
+    private val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+    val redirectUri: String = "http://127.0.0.1:${server.localPort}/callback"
+
+    /** Blocks (on IO) until the browser hits /callback; returns the redirect URI with its query. */
+    suspend fun await(): Uri = withContext(Dispatchers.IO) {
+        server.soTimeout = 10 * 60_000
+        var result: Uri? = null
+        while (result == null) {
+            val socket = server.accept()
+            try {
+                val requestLine = socket.getInputStream().bufferedReader().readLine().orEmpty()
+                val target = requestLine.split(' ').getOrNull(1).orEmpty()
+                val out = socket.getOutputStream()
+                if (target.startsWith("/callback")) {
+                    val uri = Uri.parse("http://127.0.0.1$target")
+                    out.write(httpResponse(200, page(uri.getQueryParameter("error"), uri.getQueryParameter("error_description"))))
+                    result = uri
+                } else {
+                    out.write(httpResponse(404, "<p>Not found</p>"))
+                }
+                out.flush()
+            } finally {
+                socket.close()
+            }
+        }
+        result
+    }
+
+    override fun close() {
+        runCatching { server.close() }
+    }
+
+    private fun httpResponse(code: Int, html: String): ByteArray {
+        val body = html.toByteArray()
+        val status = if (code == 200) "200 OK" else "404 Not Found"
+        return ("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\n" +
+            "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray() + body
+    }
+
+    private fun page(error: String?, description: String?): String {
+        fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val (title, msg) = if (error == null) {
+            "Signed in" to "Returning to CodeScene Handy…"
+        } else {
+            "Sign-in failed" to esc(error + (description?.let { ": $it" } ?: ""))
+        }
+        return """<!doctype html><html><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1"><title>CodeScene Handy</title>
+            <style>body{font-family:system-ui,sans-serif;background:#0B1A33;color:#F2F4F8;display:grid;place-items:center;
+            min-height:100vh;margin:0;padding:16px;text-align:center}p{color:#B3BCCD}
+            a{display:inline-block;margin-top:16px;background:#5ED5D9;color:#162C53;padding:12px 20px;border-radius:6px;
+            text-decoration:none;font-weight:600}</style></head>
+            <body><main><h1>$title</h1><p>$msg</p><a href="${CsOAuth.RETURN_INTENT}">Open CodeScene Handy</a></main>
+            <script>setTimeout(function(){location.href="${CsOAuth.RETURN_INTENT}";},300);</script></body></html>"""
+    }
+}
+
 class AuthManager(context: Context) {
     private val prefs = context.getSharedPreferences("cs_auth", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
     val isSignedIn: Boolean get() = prefs.getString("refresh", null) != null || prefs.getString("access", null) != null
 
-    /** Builds the authorization URL and remembers the PKCE verifier/state for the redirect. */
-    fun startSignIn(useHttpsRedirect: Boolean): Uri {
+    /** Builds the authorization URL for [redirectUri] and remembers the PKCE verifier/state. */
+    fun authorizationUrl(redirectUri: String): Uri {
         val verifier = randomToken(48)
         val state = randomToken(16)
-        val redirect = if (useHttpsRedirect) CsOAuth.REDIRECT_HTTPS else CsOAuth.REDIRECT_APP
         prefs.edit {
             putString("pkce_verifier", verifier)
             putString("pkce_state", state)
-            putString("pkce_redirect", redirect)
+            putString("pkce_redirect", redirectUri)
         }
         val challenge = b64url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         return Uri.parse(CsOAuth.AUTHORIZE).buildUpon()
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("client_id", CsOAuth.CLIENT_ID)
-            .appendQueryParameter("redirect_uri", redirect)
+            .appendQueryParameter("redirect_uri", redirectUri)
             .appendQueryParameter("scope", CsOAuth.SCOPE)
             .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", challenge)
@@ -67,7 +137,7 @@ class AuthManager(context: Context) {
             .build()
     }
 
-    /** Handles codescene-handy://oauth?code=…&state=… (or ?error=…). */
+    /** Exchanges the code from the redirect (…/callback?code=…&state=… or ?error=…) for tokens. */
     suspend fun completeSignIn(redirect: Uri) {
         redirect.getQueryParameter("error")?.let { err ->
             val desc = redirect.getQueryParameter("error_description")
@@ -77,7 +147,7 @@ class AuthManager(context: Context) {
         val expectedState = prefs.getString("pkce_state", null)
         if (expectedState == null || redirect.getQueryParameter("state") != expectedState) error("Sign-in state mismatch, please try again")
         val verifier = prefs.getString("pkce_verifier", null) ?: error("Missing PKCE verifier")
-        val redirectUri = prefs.getString("pkce_redirect", CsOAuth.REDIRECT_APP)!!
+        val redirectUri = prefs.getString("pkce_redirect", null) ?: error("Missing redirect URI")
         val tokens = postForm(
             mapOf(
                 "grant_type" to "authorization_code",

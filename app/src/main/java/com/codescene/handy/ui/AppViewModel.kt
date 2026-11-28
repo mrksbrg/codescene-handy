@@ -11,10 +11,12 @@ import androidx.lifecycle.viewModelScope
 import com.codescene.handy.data.AuthManager
 import com.codescene.handy.data.CodeSceneRepository
 import com.codescene.handy.data.FixtureToolCaller
+import com.codescene.handy.data.LoopbackReceiver
 import com.codescene.handy.data.McpToolCaller
 import com.codescene.handy.data.Project
 import com.codescene.handy.data.ProjectReport
 import com.codescene.handy.data.UnauthorizedException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 sealed interface Loadable<out T> {
@@ -68,23 +70,35 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         report = null
     }
 
-    /** Returns the authorization URL to open in a browser tab. */
-    fun beginSignIn(useHttpsRedirect: Boolean): Uri {
+    private var signInJob: Job? = null
+
+    /**
+     * Starts a loopback receiver on 127.0.0.1, waits for the browser redirect in the background,
+     * and returns the authorization URL to open in a browser tab.
+     */
+    fun beginSignIn(): Uri {
+        signInJob?.cancel()
         authMessage = null
         signingIn = true
-        return auth.startSignIn(useHttpsRedirect)
-    }
-
-    fun completeSignIn(redirect: Uri) {
-        viewModelScope.launch {
-            runCatching { auth.completeSignIn(redirect) }
-                .onSuccess { switchMode(demo = false) }
-                .onFailure {
-                    Log.w("CsAuth", "Sign-in failed", it)
-                    authMessage = it.message ?: it.toString()
-                }
-            signingIn = false
+        val receiver = LoopbackReceiver()
+        val url = auth.authorizationUrl(receiver.redirectUri)
+        signInJob = viewModelScope.launch {
+            try {
+                auth.completeSignIn(receiver.await())
+                switchMode(demo = false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.w("CsAuth", "Sign-in failed", e)
+                authMessage = e.message ?: e.toString()
+            } finally {
+                receiver.close()
+                signingIn = false
+            }
         }
+        // Closing the socket unblocks accept() when the job is cancelled (e.g. a second sign-in attempt).
+        signInJob?.invokeOnCompletion { receiver.close() }
+        return url
     }
 
     fun signOut() {

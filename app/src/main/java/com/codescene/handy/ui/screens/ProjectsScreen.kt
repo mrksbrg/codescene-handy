@@ -49,7 +49,7 @@ fun ProjectsScreen(
     authMessage: String?,
     signingIn: Boolean,
     onOpen: (Project) -> Unit,
-    onSignIn: (useHttpsRedirect: Boolean) -> Unit,
+    onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -72,8 +72,7 @@ fun ProjectsScreen(
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (isDemo) {
-                    // The server only accepts https or loopback redirect URIs, so use the hosted callback page.
-                    Pill(if (signingIn) "Signing in…" else "Sign in to CodeScene", Cs.Aqua, filled = true) { onSignIn(true) }
+                    Pill(if (signingIn) "Signing in…" else "Sign in to CodeScene", Cs.Aqua, filled = true) { onSignIn() }
                 } else {
                     Pill("Refresh", Cs.Aqua, filled = true) { onRefresh() }
                     Pill("Sign out", Cs.TextPrimary) { onSignOut() }
