@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Modifier
 import com.codescene.handy.ui.AppViewModel
+import com.codescene.handy.ui.screens.AnalysisUi
 import com.codescene.handy.ui.screens.ProjectScreen
 import com.codescene.handy.ui.screens.ProjectsScreen
 import com.codescene.handy.ui.theme.CodeSceneTheme
@@ -45,7 +46,19 @@ class MainActivity : ComponentActivity() {
                         )
                     } else {
                         BackHandler { vm.close() }
-                        ProjectScreen(report, vm.isDemo, onBack = vm::close)
+                        ProjectScreen(
+                            report, vm.isDemo, onBack = vm::close,
+                            analysis = AnalysisUi(
+                                status = vm.analysisStatus,
+                                running = vm.analysisRunning,
+                                askForPat = vm.askForPat,
+                                hasPat = vm.hasPat,
+                                onRun = vm::requestRunAnalysis,
+                                onSavePat = vm::savePatAndRun,
+                                onDismissPat = vm::dismissPat,
+                                onForgetPat = vm::forgetPat,
+                            ),
+                        )
                     }
                 }
             }

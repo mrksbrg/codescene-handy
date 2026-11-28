@@ -27,6 +27,11 @@ class CodeSceneRepository(private val caller: ToolCaller) {
     suspend fun projects(): List<Project> =
         CsJson.decodeFromString<ProjectsResponse>(caller.call("list_projects", mapOf("page_size" to 100))).projects
 
+    /** Looks up one project's current metadata (e.g. latestAnalysisAt) by name. */
+    suspend fun project(name: String, id: Long): Project? =
+        CsJson.decodeFromString<ProjectsResponse>(caller.call("list_projects", mapOf("name" to name, "page_size" to 50)))
+            .projects.firstOrNull { it.id == id }
+
     suspend fun accounts(): List<Account> =
         CsJson.decodeFromString<AccountsResponse>(caller.call("list_accounts", emptyMap())).accounts
 

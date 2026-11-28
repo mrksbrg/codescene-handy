@@ -21,10 +21,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -57,10 +66,19 @@ private val tabs = listOf(
 )
 
 @Composable
-fun ProjectScreen(state: Loadable<ProjectReport>, isDemo: Boolean, onBack: () -> Unit) {
+fun ProjectScreen(
+    state: Loadable<ProjectReport>,
+    isDemo: Boolean,
+    onBack: () -> Unit,
+    analysis: AnalysisUi = AnalysisUi(),
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    if (analysis.askForPat) PatDialog(analysis.onSavePat, analysis.onDismissPat)
     Column(Modifier.fillMaxSize().background(Cs.Bg)) {
         Header(
+            canRun = !isDemo && state is Loadable.Ready,
+            running = analysis.running,
+            onRun = analysis.onRun,
             title = (state as? Loadable.Ready)?.value?.project?.name ?: "",
             subtitle = (state as? Loadable.Ready)?.value?.let { r ->
                 val cs = r.assess.codeHealth
@@ -68,6 +86,17 @@ fun ProjectScreen(state: Loadable<ProjectReport>, isDemo: Boolean, onBack: () ->
             } ?: "",
             onBack = onBack,
         )
+        analysis.status?.let { msg ->
+            Row(
+                Modifier.fillMaxWidth().background(Cs.Navy).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(msg, color = Cs.TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                if (analysis.hasPat && !analysis.running) {
+                    TextButton(onClick = analysis.onForgetPat) { Text("Remove token", color = Cs.Aqua, fontSize = 12.sp) }
+                }
+            }
+        }
         Box(Modifier.weight(1f)) {
             when (state) {
                 Loadable.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -107,7 +136,14 @@ fun ProjectScreen(state: Loadable<ProjectReport>, isDemo: Boolean, onBack: () ->
 }
 
 @Composable
-private fun Header(title: String, subtitle: String, onBack: () -> Unit) {
+private fun Header(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    canRun: Boolean = false,
+    running: Boolean = false,
+    onRun: () -> Unit = {},
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -120,11 +156,68 @@ private fun Header(title: String, subtitle: String, onBack: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Cs.TextPrimary)
         }
         Spacer(Modifier.width(4.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Cs.TextPrimary)
             Text(subtitle, fontSize = 12.sp, color = Cs.TextPrimary.copy(alpha = 0.75f))
         }
+        if (canRun) {
+            if (running) {
+                CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Cs.Aqua, strokeWidth = 2.5.dp)
+            } else {
+                IconButton(onClick = onRun) {
+                    Icon(Icons.Outlined.PlayArrow, contentDescription = "Run analysis", tint = Cs.Aqua)
+                }
+            }
+        }
     }
+}
+
+/** State and callbacks for the "run analysis" action. */
+data class AnalysisUi(
+    val status: String? = null,
+    val running: Boolean = false,
+    val askForPat: Boolean = false,
+    val hasPat: Boolean = false,
+    val onRun: () -> Unit = {},
+    val onSavePat: (String) -> Unit = {},
+    val onDismissPat: () -> Unit = {},
+    val onForgetPat: () -> Unit = {},
+)
+
+@Composable
+private fun PatDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var token by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Cs.Card,
+        title = { Text("Run a new analysis", color = Cs.TextPrimary) },
+        text = {
+            Column {
+                Text(
+                    "Starting an analysis uses CodeScene's REST API, which needs a personal access token. " +
+                        "Create one in CodeScene under your user settings and paste it here. " +
+                        "It is stored encrypted on this device only.",
+                    color = Cs.TextSecondary, fontSize = 14.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    label = { Text("Personal access token") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Cs.Aqua, focusedLabelColor = Cs.Aqua, cursorColor = Cs.Aqua,
+                        focusedTextColor = Cs.TextPrimary, unfocusedTextColor = Cs.TextPrimary,
+                    ),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(token) }, enabled = token.isNotBlank()) { Text("Save and run", color = Cs.Aqua) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Cs.TextSecondary) } },
+    )
 }
 
 /** Common scroll container for tabs. */

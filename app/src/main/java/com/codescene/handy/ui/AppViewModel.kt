@@ -11,6 +11,9 @@ import androidx.lifecycle.viewModelScope
 import com.codescene.handy.data.Account
 import com.codescene.handy.data.AuthManager
 import com.codescene.handy.data.CodeSceneRepository
+import com.codescene.handy.data.CodeSceneRest
+import com.codescene.handy.data.PatStore
+import com.codescene.handy.data.RunAnalysisResult
 import com.codescene.handy.data.FixtureToolCaller
 import com.codescene.handy.data.LoopbackReceiver
 import com.codescene.handy.data.McpToolCaller
@@ -18,6 +21,7 @@ import com.codescene.handy.data.Project
 import com.codescene.handy.data.ProjectReport
 import com.codescene.handy.data.UnauthorizedException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 sealed interface Loadable<out T> {
@@ -29,6 +33,18 @@ sealed interface Loadable<out T> {
 class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val auth = AuthManager(app)
+    private val pats = PatStore(app)
+    private val rest = CodeSceneRest(pat = { pats.load() })
+
+    /** Status line for "run analysis" on the project screen. */
+    var analysisStatus by mutableStateOf<String?>(null)
+        private set
+    var analysisRunning by mutableStateOf(false)
+        private set
+    var askForPat by mutableStateOf(false)
+        private set
+    val hasPat: Boolean get() = pats.hasToken
+    private var analysisJob: Job? = null
 
     var isDemo by mutableStateOf(!auth.isSignedIn)
         private set
@@ -103,6 +119,69 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun close() {
         report = null
+        analysisJob?.cancel()
+        analysisStatus = null
+        analysisRunning = false
+    }
+
+    fun requestRunAnalysis() {
+        if (pats.hasToken) runAnalysis() else askForPat = true
+    }
+
+    fun savePatAndRun(token: String) {
+        askForPat = false
+        if (token.isBlank()) return
+        pats.save(token)
+        runAnalysis()
+    }
+
+    fun dismissPat() {
+        askForPat = false
+    }
+
+    fun forgetPat() {
+        pats.clear()
+        analysisStatus = "Personal access token removed from this device."
+    }
+
+    /** Starts an analysis over REST, then follows it through the MCP until new results are available. */
+    private fun runAnalysis() {
+        val current = (report as? Loadable.Ready)?.value?.project ?: return
+        analysisJob?.cancel()
+        analysisJob = viewModelScope.launch {
+            analysisRunning = true
+            analysisStatus = "Starting analysis…"
+            when (val r = runCatching { rest.runAnalysis(current.id) }.getOrElse { RunAnalysisResult.Refused(it.message ?: "Network error") }) {
+                RunAnalysisResult.BadToken -> {
+                    pats.clear()
+                    analysisStatus = "CodeScene rejected the personal access token. Add a new one to try again."
+                    analysisRunning = false
+                    return@launch
+                }
+                is RunAnalysisResult.Refused -> {
+                    analysisStatus = r.message
+                    analysisRunning = false
+                    return@launch
+                }
+                RunAnalysisResult.Started -> analysisStatus = "Analysis running. Results appear here when it's done."
+            }
+            val before = current.latestAnalysisAt
+            val started = System.currentTimeMillis()
+            while (System.currentTimeMillis() - started < 90 * 60_000) {
+                delay(30_000)
+                val now = runCatching { repo.project(current.name, current.id) }.getOrNull() ?: continue
+                if (now.latestAnalysisAt != null && now.latestAnalysisAt != before && now.analysed) {
+                    analysisStatus = "New analysis finished. Updated."
+                    analysisRunning = false
+                    report = runCatching { Loadable.Ready(repo.report(now)) }.getOrElse { handleFailure(it) }
+                    return@launch
+                }
+                val mins = (System.currentTimeMillis() - started) / 60_000
+                analysisStatus = "Analysis running (${mins} min). Results appear here when it's done."
+            }
+            analysisStatus = "Still no new results after 90 minutes. Check CodeScene."
+            analysisRunning = false
+        }
     }
 
     private var signInJob: Job? = null
