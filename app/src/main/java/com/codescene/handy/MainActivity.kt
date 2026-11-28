@@ -13,6 +13,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.codescene.handy.ui.AppViewModel
 import com.codescene.handy.ui.screens.AnalysisUi
 import com.codescene.handy.ui.screens.ProjectScreen
@@ -25,9 +45,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(applicationContext)
+        val lastCrash = CrashLog.take(this)
         enableEdgeToEdge()
         setContent {
             CodeSceneTheme {
+                var crash by remember { mutableStateOf(lastCrash) }
+                crash?.let { CrashDialog(it) { crash = null } }
                 Box(Modifier.fillMaxSize().background(Cs.Bg).navigationBarsPadding()) {
                     val report = vm.report
                     if (report == null) {
@@ -75,4 +99,31 @@ class MainActivity : ComponentActivity() {
     private fun openBrowser(uri: android.net.Uri) {
         CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(this, uri)
     }
+}
+
+@Composable
+private fun CrashDialog(report: String, onDismiss: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Cs.Card,
+        title = { Text("The app crashed last time", color = Cs.TextPrimary) },
+        text = {
+            Column {
+                Text("Copy this report and share it to get the bug fixed.", color = Cs.TextSecondary, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    SelectionContainer {
+                        Text(report, color = Cs.TextPrimary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { clipboard.setText(AnnotatedString(report)); onDismiss() }) {
+                Text("Copy and close", color = Cs.Aqua)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = Cs.TextSecondary) } },
+    )
 }
