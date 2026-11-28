@@ -42,19 +42,44 @@ class CodeSceneRepository(private val caller: ToolCaller) {
         val id = project.id
         val assess = async { caller.call("assess_project_code_health", mapOf("project_id" to id)) }
         val trend = async { caller.call("get_code_health_trend", mapOf("project_id" to id, "page_size" to 400, "sort" to "date:asc")) }
-        val files = async { caller.call("explore_project_files", mapOf("project_id" to id, "page_size" to 150, "sort" to "changeFrequency:desc")) }
+        val files = async { allFiles(id) }
         val refs = async { caller.call("list_prioritized_refactorings", mapOf("project_id" to id, "page_size" to 15)) }
         val alerts = async { caller.call("list_code_health_alerts", mapOf("project_id" to id)) }
         val prs = async { caller.call("get_pull_request_safeguard_outcomes", mapOf("project_id" to id, "page_size" to 100)) }
+        val all = files.await()
         ProjectReport(
             project = project,
             assess = CsJson.decodeFromString(assess.await()),
             trend = CsJson.decodeFromString(trend.await()),
-            files = CsJson.decodeFromString(files.await()),
+            files = all.copy(files = all.files.sortedByDescending { it.changeFrequency }.take(150), nextPageToken = null),
+            allFiles = all.files,
+            allFilesComplete = all.nextPageToken == null,
             refactorings = CsJson.decodeFromString(refs.await()),
             alerts = CsJson.decodeFromString(alerts.await()),
             prs = CsJson.decodeFromString(prs.await()),
         )
+    }
+
+    /**
+     * Lists every file of the project (1000 per page, at most [maxPages] pages).
+     * The returned nextPageToken is non-null when the list was cut off.
+     */
+    private suspend fun allFiles(id: Long, maxPages: Int = 5): FilesResponse {
+        var page: FilesResponse? = null
+        val files = mutableListOf<FileInfo>()
+        repeat(maxPages) {
+            val args = buildMap<String, Any?> {
+                put("project_id", id)
+                put("page_size", 1000)
+                put("sort", "changeFrequency:desc")
+                page?.nextPageToken?.let { put("page_token", it) }
+            }
+            val p = CsJson.decodeFromString<FilesResponse>(caller.call("explore_project_files", args))
+            files += p.files
+            page = p
+            if (p.nextPageToken == null) return p.copy(files = files)
+        }
+        return page!!.copy(files = files)
     }
 }
 

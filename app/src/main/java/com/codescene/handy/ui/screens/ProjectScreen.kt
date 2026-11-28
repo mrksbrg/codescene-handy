@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
@@ -59,6 +60,7 @@ import com.codescene.handy.ui.theme.Cs
 private data class Tab(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
+    Tab("Campaign", Icons.Outlined.Flag),
     Tab("Overview", Icons.Outlined.Speed),
     Tab("Hotspots", Icons.Outlined.GridView),
     Tab("Refactor", Icons.Outlined.Build),
@@ -107,9 +109,10 @@ fun ProjectScreen(
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        0 -> OverviewTab(state.value)
-                        1 -> HotspotsTab(state.value)
-                        2 -> RefactorTab(state.value)
+                        0 -> CampaignTab(state.value)
+                        1 -> OverviewTab(state.value)
+                        2 -> HotspotsTab(state.value)
+                        3 -> RefactorTab(state.value)
                         else -> PrsTab(state.value)
                     }
                 }

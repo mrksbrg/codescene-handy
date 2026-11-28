@@ -95,7 +95,12 @@ data class ProjectionValue(val averageCodeHealth: Double? = null)
 
 // ---- explore_project_files ----
 @Serializable
-data class FilesResponse(val summary: FilesSummary? = null, val files: List<FileInfo> = emptyList())
+data class FilesResponse(
+    val summary: FilesSummary? = null,
+    val files: List<FileInfo> = emptyList(),
+    val asOf: String? = null,
+    val nextPageToken: String? = null,
+)
 
 @Serializable
 data class FilesSummary(
@@ -236,7 +241,12 @@ data class ProjectReport(
     val project: Project,
     val assess: AssessResponse,
     val trend: TrendResponse,
+    /** The most frequently changed files (Overview, Hotspots). */
     val files: FilesResponse,
+    /** Every file in the project, for the uplift campaign. */
+    val allFiles: List<FileInfo>,
+    /** False when the project was too large to list every file. */
+    val allFilesComplete: Boolean,
     val refactorings: RefactoringsResponse,
     val alerts: AlertsResponse,
     val prs: PrOutcomesResponse,
