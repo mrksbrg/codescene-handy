@@ -12,8 +12,8 @@ android {
         applicationId = "com.codescene.handy"
         minSdk = 26
         targetSdk = 36
-        versionCode = 502
-        versionName = "0.5.2"
+        versionCode = 503
+        versionName = "0.5.3"
     }
 
     buildTypes {

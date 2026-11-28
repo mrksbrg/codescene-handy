@@ -4,11 +4,15 @@ import android.app.Application
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.codescene.handy.data.Account
+import com.codescene.handy.data.CampaignGoal
+import com.codescene.handy.data.Finding
+import com.codescene.handy.data.GoalStore
 import com.codescene.handy.data.AuthManager
 import com.codescene.handy.data.CodeSceneRepository
 import com.codescene.handy.data.CodeSceneRest
@@ -35,6 +39,14 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     val auth = AuthManager(app)
     private val pats = PatStore(app)
     private val rest = CodeSceneRest(pat = { pats.load() })
+    private val goals = GoalStore(app)
+
+    /** The open project's campaign goal (scope and target Code Health), stored per project. */
+    var campaignGoal by mutableStateOf(CampaignGoal())
+        private set
+
+    /** Code Health findings per file path, fetched on demand for the open project. */
+    val findings = mutableStateMapOf<String, Loadable<List<Finding>>>()
 
     /** Status line for "run analysis" on the project screen. */
     var analysisStatus by mutableStateOf<String?>(null)
@@ -111,9 +123,27 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun open(project: Project) {
         report = Loadable.Loading
+        campaignGoal = goals.load(project.id)
+        findings.clear()
         viewModelScope.launch {
             report = runCatching { Loadable.Ready(repo.report(project)) }
                 .getOrElse { handleFailure(it) }
+        }
+    }
+
+    fun setGoal(goal: CampaignGoal) {
+        val id = (report as? Loadable.Ready)?.value?.project?.id ?: return
+        campaignGoal = goal
+        goals.save(id, goal)
+    }
+
+    fun loadFindings(path: String) {
+        val id = (report as? Loadable.Ready)?.value?.project?.id ?: return
+        if (findings[path] is Loadable.Ready || findings[path] == Loadable.Loading) return
+        findings[path] = Loadable.Loading
+        viewModelScope.launch {
+            findings[path] = runCatching { Loadable.Ready(repo.findings(id, path)) }
+                .getOrElse { Loadable.Failed(it.message ?: it.toString()) }
         }
     }
 

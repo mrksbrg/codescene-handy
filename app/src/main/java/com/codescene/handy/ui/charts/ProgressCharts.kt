@@ -61,17 +61,18 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, e
     }
 }
 
-/** Stacked bar for one area: healthy, problematic and unhealthy lines, scaled to the largest area. */
+/** Full-width stacked bar of one area's lines, one segment per (color, lines) part. */
 @Composable
-fun AreaBar(healthy: Int, problematic: Int, unhealthy: Int, scaleMax: Int, modifier: Modifier = Modifier) {
+fun AreaBar(parts: List<Pair<Color, Int>>, modifier: Modifier = Modifier) {
+    val total = parts.sumOf { it.second }
     val t = remember { Animatable(0f) }
-    LaunchedEffect(scaleMax) { t.snapTo(0f); t.animateTo(1f, tween(1000, easing = EaseOutExpo)) }
+    LaunchedEffect(total) { t.snapTo(0f); t.animateTo(1f, tween(1000, easing = EaseOutExpo)) }
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
-        if (scaleMax <= 0) return@Canvas
+        if (total <= 0) return@Canvas
         val gap = 2.dp.toPx()
         var x = 0f
-        listOf(Cs.Green to healthy, Cs.Yellow to problematic, Cs.Red to unhealthy).forEach { (c, v) ->
-            val w = size.width * (v.toFloat() / scaleMax) * t.value
+        parts.forEach { (c, v) ->
+            val w = size.width * (v.toFloat() / total) * t.value
             if (w > gap) drawRoundRect(c, Offset(x, 0f), Size(w - gap, size.height), CornerRadius(3.dp.toPx()))
             x += w
         }

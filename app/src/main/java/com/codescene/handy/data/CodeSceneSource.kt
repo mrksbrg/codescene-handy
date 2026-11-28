@@ -38,6 +38,12 @@ class CodeSceneRepository(private val caller: ToolCaller) {
     suspend fun switchAccount(id: Long): SwitchAccountResponse =
         CsJson.decodeFromString(caller.call("switch_account", mapOf("account_id" to id)))
 
+    /** Code Health findings of one file (problems only, not improvements). */
+    suspend fun findings(projectId: Long, path: String): List<Finding> =
+        CsJson.decodeFromString<ReviewResponse>(
+            caller.call("review_analyzed_file", mapOf("project_id" to projectId, "file_path" to path)),
+        ).review.findings.filter { it.severity != "improvement" }
+
     suspend fun report(project: Project): ProjectReport = coroutineScope {
         val id = project.id
         val assess = async { caller.call("assess_project_code_health", mapOf("project_id" to id)) }
@@ -93,6 +99,7 @@ class FixtureToolCaller(private val context: Context) : ToolCaller {
         "list_prioritized_refactorings" to "refactorings.json",
         "list_code_health_alerts" to "alerts.json",
         "get_pull_request_safeguard_outcomes" to "prs.json",
+        "review_analyzed_file" to "review.json",
     )
 
     override suspend fun call(tool: String, args: Map<String, Any?>): String = withContext(Dispatchers.IO) {

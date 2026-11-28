@@ -268,3 +268,23 @@ data class Account(
 
 @Serializable
 data class SwitchAccountResponse(val switched: Boolean = false, val account: Account? = null, val message: String? = null)
+
+// ---- review_analyzed_file ----
+@Serializable
+data class ReviewResponse(val review: FileReview)
+
+@Serializable
+data class FileReview(val findings: List<Finding> = emptyList())
+
+@Serializable
+data class Finding(
+    val id: String,
+    val name: String,
+    val severity: String? = null,
+    val description: String? = null,
+    val recommendation: String? = null,
+    val location: FindingLocation? = null,
+)
+
+@Serializable
+data class FindingLocation(val symbol: String? = null, val startLine: Int? = null)

@@ -73,6 +73,7 @@ fun ProjectScreen(
     isDemo: Boolean,
     onBack: () -> Unit,
     analysis: AnalysisUi = AnalysisUi(),
+    campaign: CampaignUi = CampaignUi(),
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     if (analysis.askForPat) PatDialog(analysis.onSavePat, analysis.onDismissPat)
@@ -109,7 +110,7 @@ fun ProjectScreen(
                     label = "tab",
                 ) { t ->
                     when (t) {
-                        0 -> CampaignTab(state.value)
+                        0 -> CampaignTab(state.value, campaign)
                         1 -> OverviewTab(state.value)
                         2 -> HotspotsTab(state.value)
                         3 -> RefactorTab(state.value)

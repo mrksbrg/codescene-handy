@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.codescene.handy.ui.AppViewModel
 import com.codescene.handy.ui.screens.AnalysisUi
+import com.codescene.handy.ui.screens.CampaignUi
 import com.codescene.handy.ui.screens.ProjectScreen
 import com.codescene.handy.ui.screens.ProjectsScreen
 import com.codescene.handy.ui.theme.CodeSceneTheme
@@ -81,6 +82,12 @@ class MainActivity : ComponentActivity() {
                                 onSavePat = vm::savePatAndRun,
                                 onDismissPat = vm::dismissPat,
                                 onForgetPat = vm::forgetPat,
+                            ),
+                            campaign = CampaignUi(
+                                goal = vm.campaignGoal,
+                                onGoalChange = vm::setGoal,
+                                findings = vm.findings,
+                                onLoadFindings = vm::loadFindings,
                             ),
                         )
                     }
