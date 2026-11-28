@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeScene Handy sign-in</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0B1A33; color: #F2F4F8; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 16px; text-align: center; }
+  a { display: inline-block; margin-top: 16px; background: #5ED5D9; color: #162C53; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; }
+  p { color: #B3BCCD; max-width: 32em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Returning to the app</h1>
+  <p id="msg">If nothing happens, tap the button.</p>
+  <a id="open" href="#">Open CodeScene Handy</a>
+</main>
+<script>
+  // HTTPS fallback redirect URI: forwards the OAuth response (code/state or error)
+  // to the app's custom scheme, in case the server only accepts https redirect URIs.
+  var target = "codescene-handy://oauth" + window.location.search;
+  document.getElementById("open").href = target;
+  var p = new URLSearchParams(window.location.search);
+  if (p.get("error")) {
+    document.getElementById("msg").textContent = "Sign-in failed: " + p.get("error") +
+      (p.get("error_description") ? " (" + p.get("error_description") + ")" : "");
+  }
+  window.location.replace(target);
+</script>
+</body>
+</html>

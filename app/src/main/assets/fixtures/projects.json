@@ -1,0 +1,10 @@
+{"projects":[
+{"id":86619,"name":"ImageMagick-uplift","repositories":["https://github.com/empear-analytics/ImageMagick-uplift.git"],"latestAnalysisAt":"2026-11-27T01:56:00.000Z","analysed":true},
+{"id":86616,"name":"jellyfin-uplift","repositories":["https://github.com/empear-analytics/jellyfin-uplift.git"],"latestAnalysisAt":"2026-11-27T12:51:42.000Z","analysed":true},
+{"id":58615,"name":"codescene-jetbrains","repositories":["https://github.com/codescene-oss/codescene-jetbrains.git"],"latestAnalysisAt":"2026-11-27T02:28:22.000Z","analysed":true},
+{"id":46855,"name":"mobileAppDemo","repositories":["https://github.com/empear-analytics/mobileAppDemo.git"],"latestAnalysisAt":"2026-11-27T16:47:39.000Z","analysed":true},
+{"id":78956,"name":"refactoring-agent","repositories":["https://github.com/empear-analytics/cs-agent.git"],"latestAnalysisAt":"2026-11-27T09:24:21.000Z","analysed":true},
+{"id":66589,"name":"cs-webview","repositories":["https://github.com/empear-analytics/cs-webview.git"],"latestAnalysisAt":"2026-11-27T04:12:39.000Z","analysed":true},
+{"id":12235,"name":"sonarqube-plugin","repositories":["https://github.com/empear-analytics/sonarqube-plugin.git"],"latestAnalysisAt":"2026-11-20T22:32:19.000Z","analysed":true},
+{"id":29418,"name":"cpp-examples","repositories":["https://github.com/empear-analytics/cpp-examples.git"],"latestAnalysisAt":"2024-07-26T08:16:45.000Z","analysed":false,"resultsProblem":"results-outdated","resultsMessage":"The latest analysis of project 29418 needs to be run again to enable the results these tools serve."}
+],"totalCount":8}
