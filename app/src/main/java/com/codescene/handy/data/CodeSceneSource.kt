@@ -67,16 +67,16 @@ class CodeSceneRepository(private val caller: ToolCaller) {
     }
 
     /**
-     * Lists every file of the project (1000 per page, at most [maxPages] pages).
+     * Lists every file of the project (200 per page, the server maximum; at most [maxPages] pages).
      * The returned nextPageToken is non-null when the list was cut off.
      */
-    private suspend fun allFiles(id: Long, maxPages: Int = 5): FilesResponse {
+    private suspend fun allFiles(id: Long, maxPages: Int = 25): FilesResponse {
         var page: FilesResponse? = null
         val files = mutableListOf<FileInfo>()
         repeat(maxPages) {
             val args = buildMap<String, Any?> {
                 put("project_id", id)
-                put("page_size", 1000)
+                put("page_size", 200)
                 put("sort", "changeFrequency:desc")
                 page?.nextPageToken?.let { put("page_token", it) }
             }
