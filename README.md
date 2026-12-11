@@ -6,6 +6,10 @@ An Android app that shows CodeScene reports as mobile-friendly visualizations, u
 ## Screens
 
 - **Projects**: the projects you can read, with analysis freshness.
+- **Campaign** (opens first): uplift campaign progress toward a goal you set per project (scope: all code or one folder; target 9, 9.5 or 10). Lines left to uplift,
+  a healthy-share ring, the 30-day pace and a projected finish date; milestones (hotspots, code, files, average);
+  momentum chart with the goal line; files that crossed the line in the last 30 days; remaining work by folder;
+  common blockers (files sharing one score, with the issue looked up via `review_analyzed_file`); CodeScene's uplift targets. Built from every file of the latest analysis (`explore_project_files`, all pages).
 - **Overview**: animated Average and Hotspot Code Health gauges with benchmark ticks; trend chart with
   health bands, industry-average line and drag-to-scrub; health mix; a before/after slope chart of every
   frequently changed file; alerts; languages.
